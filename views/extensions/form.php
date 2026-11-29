@@ -641,6 +641,8 @@ document.getElementById('soundPickerModal').addEventListener('click', function(e
     </div>
 </div>
 <?php endif; ?>
+<?php endif; ?>
+<?php if ($isEdit): ?></div><?php endif; ?>
 
 <!-- Extra CSS voor password generator -->
 <style>
@@ -868,8 +870,6 @@ document.getElementById('secret').addEventListener('input', function() {
     updateStrength(this.value);
 });
 </script>
-</div>
-<?php endif; ?>
 
 <script>
 function showTab(name) {
