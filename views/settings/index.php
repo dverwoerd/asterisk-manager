@@ -86,12 +86,12 @@
                     </div>
                     <div class="form-group">
                         <label>CLI bij doorschakelen naar buiten</label>
-                        <input type="hidden" name="forward_cli_original" value="0">
+                        <input type="hidden" name="forward_cli_mode" value="did">
                         <label style="display:flex;gap:8px;align-items:center;font-weight:normal">
-                            <input type="checkbox" name="forward_cli_original" value="1" <?= ($settings['forward_cli_original'] ?? '0')==='1' ? 'checked' : '' ?>>
+                            <input type="checkbox" name="forward_cli_mode" value="original" <?= ($settings['forward_cli_mode'] ?? 'did')==='original' ? 'checked' : '' ?>>
                             Originele beller meesturen bij doorschakelen naar buiten
                         </label>
-                        <small class="form-hint">Aan: het nummer van de beller gaat als CLI mee (met Diversion-header). Weigert de provider dat, dan gaat het gesprek alsnog met het eigen nummer. Uit: altijd het eigen (gebelde) nummer. Daarna Dialplan, Full Reload.</small>
+                        <small class="form-hint">Uit: het eigen nummer (het gebelde nummer) wordt als CLI gebruikt. Aan: het nummer van de beller gaat mee, met een Diversion-header. Weigert de provider dat, dan volgt automatisch een nieuwe poging met het eigen nummer. Na het opslaan: Dialplan, Full Reload.</small>
                     </div>
                     <div class="form-group">
                         <label>Local Networks (NAT)</label>
