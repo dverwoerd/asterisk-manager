@@ -660,14 +660,14 @@ class AsteriskConfig
 
     /**
      * Uitgaande Dial. Bij een doorschakeling (INBOUND_DID gezet) kan, afhankelijk van de instelling
-     * forward_cli_mode, het originele nummer van de beller als CLI worden meegestuurd (met Diversion-header).
+     * forward_cli_original, het originele nummer van de beller als CLI worden meegestuurd (met Diversion-header).
      * Weigert de provider dat (CHANUNAVAIL/CONGESTION, bv. 403), dan volgt een tweede poging met ons eigen nummer.
      * Standaard ('did'): altijd ons eigen nummer, zoals voorheen.
      */
     private function outboundDial(string $num, string $host): string
     {
         $dial = ' same => n,Dial(PJSIP/' . $num . '@${OUTTRUNK},60,tT)' . "\n";
-        if (Database::getSetting('forward_cli_mode', 'did') !== 'original') {
+        if (Database::getSetting('forward_cli_original', '0') !== '1') {
             return $dial . " same => n,Hangup()\n";
         }
         $n  = ++$this->fwdCliSeq;
