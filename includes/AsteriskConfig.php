@@ -644,16 +644,45 @@ class AsteriskConfig
                     $extenVar = '${EXTEN:' . $stripLen . '}';
                     $out .= ' same => n,Set(OUTNUM=' . $prepend . $extenVar . ")\n";
                     $out .= $trunkSel;
-                    $out .= ' same => n,Dial(PJSIP/${OUTNUM}@${OUTTRUNK},60,tT)' . "\n";
+                    $out .= $this->outboundDial('${OUTNUM}', $trunks[0]['host'] ?? '');
                 } else {
                     $out .= $trunkSel;
-                    $out .= ' same => n,Dial(PJSIP/${EXTEN}@${OUTTRUNK},60,tT)' . "\n";
+                    $out .= $this->outboundDial('${EXTEN}', $trunks[0]['host'] ?? '');
                 }
-                $out .= " same => n,Hangup()\n\n";
+                $out .= "\n";
             }
         }
 
         return $out;
+    }
+
+    private int $fwdCliSeq = 0;
+
+    /**
+     * Uitgaande Dial. Bij een doorschakeling (INBOUND_DID gezet) kan, afhankelijk van de instelling
+     * forward_cli_mode, het originele nummer van de beller als CLI worden meegestuurd (met Diversion-header).
+     * Weigert de provider dat (CHANUNAVAIL/CONGESTION, bv. 403), dan volgt een tweede poging met ons eigen nummer.
+     * Standaard ('did'): altijd ons eigen nummer, zoals voorheen.
+     */
+    private function outboundDial(string $num, string $host): string
+    {
+        $dial = ' same => n,Dial(PJSIP/' . $num . '@${OUTTRUNK},60,tT)' . "\n";
+        if (Database::getSetting('forward_cli_mode', 'did') !== 'original') {
+            return $dial . " same => n,Hangup()\n";
+        }
+        $n  = ++$this->fwdCliSeq;
+        $l  = 'plain' . $n;
+        $o  = ' same => n,GotoIf($["${INBOUND_DID}" = ""]?' . $l . ")\n";
+        $o .= ' same => n,GotoIf($["${ORIG_CLI}" = ""]?' . $l . ")\n";
+        $o .= ' same => n,Set(CALLERID(num)=${ORIG_CLI})' . "\n";
+        $o .= ' same => n,Set(PJSIP_HEADER(add,Diversion)=<sip:${INBOUND_DID}@' . $host . '>;reason=unconditional)' . "\n";
+        $o .= $dial;
+        $o .= ' same => n,GotoIf($["${DIALSTATUS}" = "CHANUNAVAIL" | "${DIALSTATUS}" = "CONGESTION"]?' . $l . "fb)\n";
+        $o .= " same => n,Hangup()\n";
+        $o .= ' same => n(' . $l . 'fb),ExecIf($["${INBOUND_DID}" != ""]?Set(CALLERID(num)=${INBOUND_DID}))' . "\n";
+        $o .= ' same => n(' . $l . '),NoOp()' . "\n";
+        $o .= $dial . " same => n,Hangup()\n";
+        return $o;
     }
 
     /**
@@ -774,6 +803,8 @@ class AsteriskConfig
             $didDigits = preg_replace('/\D/', '', (string)$did);
             if ($didDigits !== '' && strlen($didDigits) >= 9) {
                 $out .= ' same => n,Set(__INBOUND_DID=' . $didDigits . ")\n";
+                // Nummer van de beller bewaren (voor 'origineel nummer meesturen bij doorschakelen')
+                $out .= ' same => n,Set(__ORIG_CLI=${CALLERID(num)})' . "\n";
             }
             if (!empty($route['outbound_trunk_id'])) {
                 $tr = Database::fetchOne("SELECT name FROM trunks WHERE id=?", [(int)$route['outbound_trunk_id']]);

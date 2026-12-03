@@ -85,6 +85,14 @@
                         <small class="form-hint">Public hostname or IP used in SIP registration. Required if behind NAT.</small>
                     </div>
                     <div class="form-group">
+                        <label>CLI bij doorschakelen naar buiten</label>
+                        <select name="forward_cli_mode" class="form-control">
+                            <option value="did" <?= ($settings['forward_cli_mode'] ?? 'did')==='did' ? 'selected' : '' ?>>Ons eigen nummer (het gebelde nummer)</option>
+                            <option value="original" <?= ($settings['forward_cli_mode'] ?? 'did')==='original' ? 'selected' : '' ?>>Origineel nummer van de beller (terugval op eigen nummer)</option>
+                        </select>
+                        <small class="form-hint">Bij "origineel" wordt het nummer van de beller als CLI meegestuurd, met een Diversion-header. Weigert de provider dat, dan gaat het gesprek alsnog met het eigen nummer. Daarna Dialplan, Full Reload.</small>
+                    </div>
+                    <div class="form-group">
                         <label>Local Networks (NAT)</label>
                         <input type="text" name="asterisk_local_nets" class="form-control mono" value="<?= sanitize($settings['asterisk_local_nets'] ?? '192.168.0.0/16,172.16.0.0/12,10.0.0.0/8') ?>" placeholder="192.168.0.0/16,172.16.0.0/12,10.0.0.0/8">
                         <small class="form-hint">Comma-separated local network ranges for NAT detection.</small>

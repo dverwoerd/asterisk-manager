@@ -46,7 +46,7 @@ class SettingsController extends BaseController
         $keys = [
             'company_name','company_address','company_vat','company_email','company_phone',
             'asterisk_host','asterisk_ami_port','asterisk_ami_user','asterisk_ami_secret','asterisk_config_path',
-            'asterisk_external_host','asterisk_local_nets',
+            'asterisk_external_host','asterisk_local_nets','forward_cli_mode',
             'provision_base_url','provision_admin_pass','provision_ntp_server','provision_timezone','provision_tftp_path',
             'cdr_sync_enabled','cdr_sync_interval',
             'default_language','timezone','date_format',
