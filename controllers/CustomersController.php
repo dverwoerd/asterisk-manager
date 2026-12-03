@@ -66,7 +66,7 @@ class CustomersController extends BaseController
         $all = array_values(array_unique(array_merge($exts, $extra)));
         sort($all, SORT_NATURAL);
 
-        return [
+        $data = [
             'company_name'   => trim($this->post('company_name', '')),
             'contact_name'   => trim($this->post('contact_name', '')),
             'email'          => trim($this->post('email', '')),
@@ -79,11 +79,18 @@ class CustomersController extends BaseController
             'extensions_csv' => implode(',', $all),
             'notes'          => trim($this->post('notes', '')),
         ];
+        // Alleen opslaan als de kolom bestaat (migrate_forward_cli.sql), anders blijft klant opslaan werken
+        try {
+            if (Database::fetchOne("SHOW COLUMNS FROM customers LIKE 'forward_cli_original'")) {
+                $data['forward_cli_original'] = $this->post('forward_cli_original', '0') === '1' ? 1 : 0;
+            }
+        } catch (Exception $e) {}
+        return $data;
     }
 
     private function defaults(): array
     {
         return ['company_name'=>'','contact_name'=>'','email'=>'','phone'=>'','address'=>'','city'=>'',
-                'postal_code'=>'','country'=>'Nederland','vat_number'=>'','extensions_csv'=>'','notes'=>'','active'=>1];
+                'postal_code'=>'','country'=>'Nederland','vat_number'=>'','extensions_csv'=>'','notes'=>'','forward_cli_original'=>0,'active'=>1];
     }
 }

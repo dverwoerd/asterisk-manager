@@ -81,17 +81,8 @@
                     </div>
                     <div class="form-group">
                         <label>External Hostname / IP</label>
-                        <input type="text" name="asterisk_external_host" class="form-control mono" value="<?= sanitize($settings['asterisk_external_host'] ?? '') ?>" placeholder="e.g. pbx.clearvoip.nl">
-                        <small class="form-hint">Public hostname or IP used in SIP registration. Required if behind NAT.</small>
-                    </div>
-                    <div class="form-group">
-                        <label>CLI bij doorschakelen naar buiten</label>
-                        <input type="hidden" name="forward_cli_original" value="0">
-                        <label style="display:flex;gap:8px;align-items:center;font-weight:normal">
-                            <input type="checkbox" name="forward_cli_original" value="1" <?= ($settings['forward_cli_original'] ?? '0')==='1' ? 'checked' : '' ?>>
-                            Originele beller meesturen bij doorschakelen naar buiten
-                        </label>
-                        <small class="form-hint">Uit: het eigen nummer (het gebelde nummer) wordt als CLI gebruikt. Aan: het nummer van de beller gaat mee, met een Diversion-header. Weigert de provider dat, dan volgt automatisch een nieuwe poging met het eigen nummer. Na het opslaan: Dialplan, Full Reload.</small>
+                        <input type="text" name="asterisk_external_host" class="form-control mono" value="<?= sanitize($settings['asterisk_external_host'] ?? '') ?>" placeholder="e.g. 79.99.135.26">
+                        <small class="form-hint">Public IP used in SIP registration. Required if behind NAT. Use an IP address, not a hostname (a hostname can resolve to the LAN address and break audio for external phones).</small>
                     </div>
                     <div class="form-group">
                         <label>Local Networks (NAT)</label>

@@ -245,6 +245,7 @@ CREATE TABLE customers (
     country VARCHAR(64) DEFAULT 'Nederland',
     vat_number VARCHAR(32),
     extensions_csv VARCHAR(512) COMMENT 'Komma-gescheiden toestelnummers van deze klant',
+    forward_cli_original TINYINT(1) NOT NULL DEFAULT 0,
     notes TEXT,
     active TINYINT(1) DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP

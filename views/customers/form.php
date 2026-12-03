@@ -30,6 +30,14 @@ $extra   = array_diff($mine, $known); // nummers die geen actief toestel zijn
                         <div class="form-group"><label>Land</label><input type="text" name="country" class="form-control" value="<?= sanitize($customer['country'] ?? 'Nederland') ?>"></div>
                         <div class="form-group"><label>BTW-nummer</label><input type="text" name="vat_number" class="form-control mono" value="<?= sanitize($customer['vat_number'] ?? '') ?>"></div>
                     </div>
+                    <div class="form-group">
+                        <input type="hidden" name="forward_cli_original" value="0">
+                        <label style="display:flex;gap:8px;align-items:center;font-weight:normal;cursor:pointer">
+                            <input type="checkbox" name="forward_cli_original" value="1" <?= !empty($customer['forward_cli_original']) ? 'checked' : '' ?>>
+                            Bij doorschakelen naar buiten het nummer van de beller meesturen
+                        </label>
+                        <small class="form-hint">Aan: de mobiel ziet het nummer van de beller (CLI, met Diversion-header) voor gesprekken op de nummers en toestellen van deze klant. Weigert de provider dat, dan gaat het gesprek met het eigen nummer. Na opslaan: Dialplan, Full Reload.</small>
+                    </div>
                     <div class="form-group"><label>Notities</label><textarea name="notes" class="form-control" rows="2"><?= sanitize($customer['notes'] ?? '') ?></textarea></div>
                 </div>
             </div>

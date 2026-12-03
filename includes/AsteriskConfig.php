@@ -657,22 +657,52 @@ class AsteriskConfig
     }
 
     private int $fwdCliSeq = 0;
+    private ?array $fwdOrigDids = null;
+
+    /** Nummer normaliseren naar 31... (zonder 0, 00 of +). */
+    private function normNr(string $n): string
+    {
+        $d = preg_replace('/\D/', '', $n);
+        if (strpos($d, '00') === 0) return substr($d, 2);
+        if (strpos($d, '0') === 0)  return '31' . substr($d, 1);
+        return $d;
+    }
+
+    /** Genormaliseerde nummers (DID's/toestellen) van klanten waarbij 'originele beller meesturen' aan staat. */
+    private function forwardOrigDids(): array
+    {
+        if ($this->fwdOrigDids !== null) return $this->fwdOrigDids;
+        $this->fwdOrigDids = [];
+        try {
+            $rows = Database::fetchAll("SELECT extensions_csv FROM customers WHERE active=1 AND forward_cli_original=1");
+        } catch (Exception $e) {
+            return $this->fwdOrigDids; // kolom bestaat nog niet (migrate_forward_cli.sql niet uitgevoerd)
+        }
+        foreach ($rows as $r) {
+            foreach (explode(',', (string)$r['extensions_csv']) as $nr) {
+                $nr = trim($nr);
+                if ($nr !== '') $this->fwdOrigDids[] = $this->normNr($nr);
+            }
+        }
+        return $this->fwdOrigDids = array_values(array_unique($this->fwdOrigDids));
+    }
 
     /**
      * Uitgaande Dial. Bij een doorschakeling (INBOUND_DID gezet) kan, afhankelijk van de instelling
-     * forward_cli_original, het originele nummer van de beller als CLI worden meegestuurd (met Diversion-header).
+     * FWD_ORIG (per klant ingesteld), het originele nummer van de beller als CLI worden meegestuurd (met Diversion-header).
      * Weigert de provider dat (CHANUNAVAIL/CONGESTION, bv. 403), dan volgt een tweede poging met ons eigen nummer.
-     * Standaard ('did'): altijd ons eigen nummer, zoals voorheen.
+     * Standaard: altijd ons eigen nummer, zoals voorheen.
      */
     private function outboundDial(string $num, string $host): string
     {
         $dial = ' same => n,Dial(PJSIP/' . $num . '@${OUTTRUNK},60,tT)' . "\n";
-        if (Database::getSetting('forward_cli_original', '0') !== '1') {
+        if (empty($this->forwardOrigDids())) {
             return $dial . " same => n,Hangup()\n";
         }
         $n  = ++$this->fwdCliSeq;
         $l  = 'plain' . $n;
-        $o  = ' same => n,GotoIf($["${INBOUND_DID}" = ""]?' . $l . ")\n";
+        $o  = ' same => n,GotoIf($["${FWD_ORIG}" != "1"]?' . $l . ")\n";
+        $o .= ' same => n,GotoIf($["${INBOUND_DID}" = ""]?' . $l . ")\n";
         $o .= ' same => n,GotoIf($["${ORIG_CLI}" = ""]?' . $l . ")\n";
         $o .= ' same => n,Set(CALLERID(num)=${ORIG_CLI})' . "\n";
         $o .= ' same => n,Set(PJSIP_HEADER(add,Diversion)=<sip:${INBOUND_DID}@' . $host . '>;reason=unconditional)' . "\n";
@@ -805,6 +835,9 @@ class AsteriskConfig
                 $out .= ' same => n,Set(__INBOUND_DID=' . $didDigits . ")\n";
                 // Nummer van de beller bewaren (voor 'origineel nummer meesturen bij doorschakelen')
                 $out .= ' same => n,Set(__ORIG_CLI=${CALLERID(num)})' . "\n";
+                if (in_array($this->normNr($didDigits), $this->forwardOrigDids(), true)) {
+                    $out .= ' same => n,Set(__FWD_ORIG=1)' . "\n";
+                }
             }
             if (!empty($route['outbound_trunk_id'])) {
                 $tr = Database::fetchOne("SELECT name FROM trunks WHERE id=?", [(int)$route['outbound_trunk_id']]);
