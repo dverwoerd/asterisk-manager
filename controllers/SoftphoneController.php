@@ -54,9 +54,12 @@ class SoftphoneController extends BaseController
             'created_by'   => $_SESSION['username'] ?? null,
         ]);
 
-        $host = Database::getSetting('asterisk_external_host', $_SERVER['HTTP_HOST'] ?? 'localhost');
-        $url  = 'https://' . $host . '/?page=softphone&action=config&token=' . $code;
+        // Webhost = de host waarmee de beheerder nu inlogt (met certificaat), NIET asterisk_external_host (dat is een IP)
+        $host = $this->webHost();
+        $app  = (($_POST['app'] ?? '') === 'linphone') ? 'linphone' : 'pantronic';
+        $url  = 'https://' . $host . '/?page=softphone&action=config&token=' . $code . ($app === 'linphone' ? '&format=linphone' : '');
         $_SESSION['softphone_nieuw'] = [
+            'app'       => $app,
             'extension' => $ext['extension'],
             'name'      => $ext['full_name'],
             'code'      => implode('-', str_split($code, 5)),
@@ -94,9 +97,13 @@ class SoftphoneController extends BaseController
         );
         if ($upd->rowCount() !== 1) { http_response_code(404); echo json_encode(['error' => 'Code al gebruikt']); exit; }
 
-        $host = Database::getSetting('asterisk_external_host', 'pbx.clearvoip.nl');
+        $host = $this->webHost();
         $tr   = str_contains((string)$row['transport'], 'tcp') ? 'tcp' : (str_contains((string)$row['transport'], 'tls') ? 'tls' : 'udp');
         $codecs = array_values(array_filter(array_map('trim', explode(',', (string)$row['codecs']))));
+        if (($_GET['format'] ?? '') === 'linphone') {
+            $this->linphoneXml($row, $host, $tr);
+            exit;
+        }
         header('Content-Type: application/json');
         header('Cache-Control: no-store');
         echo json_encode([
@@ -114,6 +121,45 @@ class SoftphoneController extends BaseController
             'dtmf'      => $row['dtmf_mode'],
         ], JSON_UNESCAPED_SLASHES);
         exit;
+    }
+
+    /** Hostnaam van deze webserver (zonder poort), bv. pbx.clearvoip.nl; valt terug op de instelling. */
+    private function webHost(): string
+    {
+        $h = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
+        if ($h === '' || !preg_match('/^[A-Za-z0-9.-]+$/', $h)) {
+            $h = Database::getSetting('asterisk_external_host', 'pbx.clearvoip.nl');
+        }
+        return $h;
+    }
+
+    /** Linphone 'remote provisioning' (lpconfig XML). */
+    private function linphoneXml(array $row, string $host, string $tr): void
+    {
+        $x = fn($v) => htmlspecialchars((string)$v, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+        $name = trim((string)($row['callerid_name'] ?: $row['full_name']));
+        $name = str_replace('"', '', $name);
+        $ident = ($name !== '' ? '"' . $name . '" ' : '') . '<sip:' . $row['extension'] . '@' . $host . '>';
+        header('Content-Type: application/xml; charset=utf-8');
+        header('Cache-Control: no-store');
+        echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+        echo '<config xmlns="http://www.linphone.org/xsds/lpconfig.xsd" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.linphone.org/xsds/lpconfig.xsd lpconfig.xsd">' . "\n";
+        echo '  <section name="sip"><entry name="default_proxy">0</entry></section>' . "\n";
+        echo '  <section name="proxy_0">' . "\n";
+        echo '    <entry name="reg_proxy" overwrite="true">' . $x('sip:' . $host . ':5060;transport=' . $tr) . '</entry>' . "\n";
+        echo '    <entry name="reg_route" overwrite="true">' . $x('sip:' . $host . ':5060;transport=' . $tr) . '</entry>' . "\n";
+        echo '    <entry name="reg_identity" overwrite="true">' . $x($ident) . '</entry>' . "\n";
+        echo '    <entry name="reg_sendregister" overwrite="true">1</entry>' . "\n";
+        echo '    <entry name="reg_expires" overwrite="true">300</entry>' . "\n";
+        echo '    <entry name="publish" overwrite="true">0</entry>' . "\n";
+        echo '  </section>' . "\n";
+        echo '  <section name="auth_info_0">' . "\n";
+        echo '    <entry name="username" overwrite="true">' . $x($row['extension']) . '</entry>' . "\n";
+        echo '    <entry name="userid" overwrite="true">' . $x($row['extension']) . '</entry>' . "\n";
+        echo '    <entry name="passwd" overwrite="true">' . $x($row['secret']) . '</entry>' . "\n";
+        echo '    <entry name="domain" overwrite="true">' . $x($host) . '</entry>' . "\n";
+        echo '  </section>' . "\n";
+        echo '</config>' . "\n";
     }
 
     private function opruimen(): void
