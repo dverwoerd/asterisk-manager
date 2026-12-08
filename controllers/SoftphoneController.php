@@ -14,24 +14,11 @@ class SoftphoneController extends BaseController
     private const CODE_LEN  = 20;                   // 20 tekens x 5 bit = 100 bit
     private const TTL_HOURS = 24;
 
+    /** De koppelpagina zit nu bij de extensie (tab 'Linphone koppelen'). */
     public function index(): void
     {
         $this->opruimen();
-        $exts = Database::fetchAll(
-            "SELECT e.id, e.extension, e.full_name,
-                    (SELECT COUNT(*) FROM softphone_tokens t
-                      WHERE t.extension_id=e.id AND t.used_at IS NULL AND t.expires_at > NOW()) AS open_codes,
-                    (SELECT MAX(t.used_at) FROM softphone_tokens t WHERE t.extension_id=e.id) AS laatst_gekoppeld
-             FROM extensions e WHERE e.enabled=1 ORDER BY e.extension"
-        );
-        $nieuw = $_SESSION['softphone_nieuw'] ?? null;
-        unset($_SESSION['softphone_nieuw']);
-        $this->view('softphone.index', [
-            'title'  => 'Softphone koppelen',
-            'exts'   => $exts,
-            'nieuw'  => $nieuw,
-            'ttl'    => self::TTL_HOURS,
-        ]);
+        $this->redirect('?page=extensions');
     }
 
     public function post_create(): void
@@ -62,6 +49,9 @@ class SoftphoneController extends BaseController
             'url'       => $url,
             'expires'   => date('d-m-Y H:i', time() + self::TTL_HOURS * 3600),
         ];
+        if (($_POST['return'] ?? '') === 'extension') {
+            $this->redirect('?page=extensions&action=edit&id=' . (int)$ext['id'] . '#tab-linphone');
+        }
         $this->redirect('?page=softphone');
     }
 

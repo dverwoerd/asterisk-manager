@@ -23,6 +23,10 @@
             style="padding:10px 18px;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;color:var(--text-muted);font-size:13px;font-family:inherit">
         📱 Toestel Provisioning
     </button>
+    <button type="button" class="tab-btn" onclick="showTab('linphone')"
+            style="padding:10px 18px;background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;color:var(--text-muted);font-size:13px;font-family:inherit">
+        📲 Linphone koppelen
+    </button>
     <?php endif; ?>
 </div>
 
@@ -642,7 +646,57 @@ document.getElementById('soundPickerModal').addEventListener('click', function(e
 </div>
 <?php endif; ?>
 <?php endif; ?>
-<?php if ($isEdit): ?></div><?php endif; ?>
+<?php if ($isEdit): ?></div>
+
+<?php
+$lp = $_SESSION['softphone_nieuw'] ?? null;
+if ($lp && (string)($lp['extension'] ?? '') === (string)$ext['extension']) { unset($_SESSION['softphone_nieuw']); } else { $lp = null; }
+?>
+<div id="tab-linphone" class="tab-content" style="display:none">
+    <div class="card mb-4">
+        <div class="card-body text-sm">
+            Koppel de Linphone-app (Android) aan toestel <strong><?= sanitize($ext['extension']) ?></strong> zonder het wachtwoord in te typen.
+            De QR-code is <strong>eenmalig</strong>, 24 uur geldig en bevat <strong>geen wachtwoord</strong>: Linphone haalt het account
+            één keer op en daarna is de code ongeldig.
+        </div>
+    </div>
+    <?php if ($lp): ?>
+    <div class="card mb-4" style="border-left:4px solid #F37021">
+        <div class="card-body">
+            <p class="text-sm">Geldig tot <?= sanitize($lp['expires']) ?>. Deze QR-code wordt maar één keer getoond.</p>
+            <div style="display:flex;gap:32px;flex-wrap:wrap;align-items:flex-start">
+                <div>
+                    <div id="qr" style="background:#fff;padding:12px;display:inline-block;border:1px solid #ddd"></div>
+                </div>
+                <div style="flex:1;min-width:320px">
+                    <p class="text-sm"><strong>In Linphone:</strong> kies <em>Remote configuration ophalen</em> (Assistant, "Fetch remote configuration") en scan de QR-code, of plak de link.</p>
+                    <label class="text-sm">Link</label>
+                    <input type="text" class="form-control mono" readonly value="<?= sanitize($lp['url']) ?>" onclick="this.select()">
+                    <label class="text-sm" style="margin-top:12px">Koppelcode</label>
+                    <input type="text" class="form-control mono" readonly value="<?= sanitize($lp['code']) ?>" onclick="this.select()">
+                </div>
+            </div>
+        </div>
+    </div>
+    <script src="assets/js/qrcode.js"></script>
+    <script>
+    (function () {
+        var qr = qrcode(0, 'M');
+        qr.addData(<?= json_encode($lp['url']) ?>);
+        qr.make();
+        document.getElementById('qr').innerHTML = qr.createSvgTag({ cellSize: 5, margin: 0, scalable: false });
+        if (typeof showTab === 'function') showTab('linphone'); else location.hash = '#tab-linphone';
+    })();
+    </script>
+    <?php endif; ?>
+    <form method="post" action="?page=softphone&action=create">
+        <input type="hidden" name="<?= CSRF_TOKEN_NAME ?>" value="<?= sanitize($_SESSION['csrf_token'] ?? '') ?>">
+        <input type="hidden" name="extension_id" value="<?= (int)$ext['id'] ?>">
+        <input type="hidden" name="return" value="extension">
+        <button class="btn btn-accent">QR-code maken voor Linphone</button>
+    </form>
+</div>
+<?php endif; ?>
 
 <!-- Extra CSS voor password generator -->
 <style>
