@@ -1,6 +1,6 @@
 <?php
 // ============================================================
-// Softphone provisioning: eenmalige koppelcode per extensie.
+// Softphone (Linphone) provisioning: eenmalige koppelcode per extensie.
 // - index/post_create: beheerpagina (login nodig)
 // - config: publiek endpoint, geeft het account een keer terug
 //   en maakt de code daarna ongeldig. Het SIP-wachtwoord staat
@@ -10,7 +10,6 @@ require_once APP_ROOT . '/controllers/BaseController.php';
 
 class SoftphoneController extends BaseController
 {
-    private const SCHEME    = 'pantronic-phone';   // URL-schema van de eigen MicroSIP-build
     private const ALPHABET  = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // zonder 0/O/1/I
     private const CODE_LEN  = 20;                   // 20 tekens x 5 bit = 100 bit
     private const TTL_HOURS = 24;
@@ -32,7 +31,6 @@ class SoftphoneController extends BaseController
             'exts'   => $exts,
             'nieuw'  => $nieuw,
             'ttl'    => self::TTL_HOURS,
-            'scheme' => self::SCHEME,
         ]);
     }
 
@@ -56,15 +54,12 @@ class SoftphoneController extends BaseController
 
         // Webhost = de host waarmee de beheerder nu inlogt (met certificaat), NIET asterisk_external_host (dat is een IP)
         $host = $this->webHost();
-        $app  = (($_POST['app'] ?? '') === 'linphone') ? 'linphone' : 'pantronic';
-        $url  = 'https://' . $host . '/?page=softphone&action=config&token=' . $code . ($app === 'linphone' ? '&format=linphone' : '');
+        $url  = 'https://' . $host . '/?page=softphone&action=config&token=' . $code . '&format=linphone';
         $_SESSION['softphone_nieuw'] = [
-            'app'       => $app,
             'extension' => $ext['extension'],
             'name'      => $ext['full_name'],
             'code'      => implode('-', str_split($code, 5)),
             'url'       => $url,
-            'deeplink'  => self::SCHEME . '://provision?u=' . rawurlencode($url),
             'expires'   => date('d-m-Y H:i', time() + self::TTL_HOURS * 3600),
         ];
         $this->redirect('?page=softphone');
@@ -99,31 +94,10 @@ class SoftphoneController extends BaseController
 
         $host = $this->webHost();
         $tr   = str_contains((string)$row['transport'], 'tcp') ? 'tcp' : (str_contains((string)$row['transport'], 'tls') ? 'tls' : 'udp');
-        $codecs = array_values(array_filter(array_map('trim', explode(',', (string)$row['codecs']))));
-        if (($_GET['format'] ?? '') === 'linphone') {
-            $this->linphoneXml($row, $host, $tr);
-            exit;
-        }
-        header('Content-Type: application/json');
-        header('Cache-Control: no-store');
-        echo json_encode([
-            'version'   => 1,
-            'label'     => $row['full_name'] ?: $row['extension'],
-            'server'    => $host,
-            'port'      => 5060,
-            'transport' => $tr,
-            'domain'    => $host,
-            'username'  => $row['extension'],
-            'authId'    => $row['extension'],
-            'password'  => $row['secret'],
-            'displayName' => $row['callerid_name'] ?: $row['full_name'],
-            'codecs'    => $codecs,
-            'dtmf'      => $row['dtmf_mode'],
-        ], JSON_UNESCAPED_SLASHES);
+        $this->linphoneXml($row, $host, $tr);
         exit;
     }
 
-    /** Hostnaam van deze webserver (zonder poort), bv. pbx.clearvoip.nl; valt terug op de instelling. */
     private function webHost(): string
     {
         $h = preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? ''));
