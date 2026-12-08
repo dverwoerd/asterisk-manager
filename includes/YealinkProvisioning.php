@@ -23,6 +23,14 @@ class YealinkProvisioning
     // Aantal programmeerbare lijntoetsen voor modellen met weinig toetsen
     private static array $modelLineKeys = ['T40G' => 3];
 
+    // Oude T2x-serie (EOL): lijntoetsen zijn vast, programmeerbare toetsen heten memorykey.N (max 10)
+    private static array $legacyT2 = ['T26P' => 10];
+
+    private static function isLegacyT2(string $model): bool
+    {
+        return isset(self::$legacyT2[strtoupper($model)]);
+    }
+
     private static array $keyTypes = [
         // Yealink SIP-T4x linekey type-nummers
         'conference' => 1,
@@ -129,7 +137,9 @@ class YealinkProvisioning
         $cfg .= "###################################################\n";
         $cfg .= "security.trust_certificates = 0\n";
         $cfg .= "security.cn_validation = 0\n";
-        $cfg .= "security.default_ssl_method = 5\n";
+        if (!self::isLegacyT2($phone['model'] ?? '')) {
+            $cfg .= "security.default_ssl_method = 5\n";
+        }
         $cfg .= "security.user_name.admin = admin\n";
         $cfg .= "security.user_password = admin:" . $adminPass . "\n";
         $cfg .= "security.user_name.user = user\n";
@@ -350,6 +360,30 @@ class YealinkProvisioning
                 $configuredKeys[(int)$key['key_number']] = $key;
             }
 
+            if (self::isLegacyT2($phone['model'] ?? '')) {
+                $maxMem = self::$legacyT2[strtoupper($phone['model'])];
+                ksort($configuredKeys);
+                foreach ($configuredKeys as $kn => $key) {
+                    if ($kn > $maxMem) {
+                        $cfg .= "## Toets " . $kn . " overgeslagen: " . $phone['model'] . " heeft maar " . $maxMem . " geheugentoetsen\n";
+                        continue;
+                    }
+                    $kType  = self::$keyTypes[$key['key_type']] ?? 16;
+                    $label  = $key['label'] ?? ($key['ext_name'] ?? $key['value']);
+                    $value  = $key['value'] ?? $key['ext_number'] ?? '';
+                    $pickup = $key['pickup_code'] ?? '*8';
+                    $cfg .= "memorykey." . $kn . ".type = " . $kType . "\n";
+                    $cfg .= "memorykey." . $kn . ".line = 1\n";
+                    $cfg .= "memorykey." . $kn . ".value = " . $value . "\n";
+                    $cfg .= "memorykey." . $kn . ".label = " . $label . "\n";
+                    if ($key['key_type'] === 'blf') {
+                        $cfg .= "memorykey." . $kn . ".pickup_value = " . $pickup . "\n";
+                    }
+                    $cfg .= "\n";
+                }
+                $configuredKeys = [];
+            }
+
             // Modellen met minder lijntoetsen (T40G: 3): toetsen daarboven overslaan
             $modelKeys = self::$modelLineKeys[strtoupper($phone['model'] ?? '')] ?? null;
             if ($modelKeys !== null) {
@@ -453,6 +487,7 @@ class YealinkProvisioning
         return [
             'T19E2'  => 'T19P E2',
             'T21E2'  => 'T21P E2',
+            'T26P'   => 'T26P (oud, 10 geheugentoetsen)',
             'T27G'   => 'T27G',
             'T30'    => 'T30',
             'T40G'   => 'T40G (3 lijntoetsen)',
